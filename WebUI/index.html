@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KGS Telemetry</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="lib/gridstack.min.css">
+<link rel="stylesheet" href="lib/uplot.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>KERBAL GUIDANCE SYSTEMS</h1>
+    <div class="header-right">
+      <label class="rate-label">update rate
+        <select id="rate-select">
+          <option value="0.1">0.1 Hz</option>
+          <option value="0.5">0.5 Hz</option>
+          <option value="1">1 Hz</option>
+          <option value="2">2 Hz</option>
+          <option value="5" selected>5 Hz</option>
+          <option value="10">10 Hz</option>
+          <option value="20">20 Hz</option>
+          <option value="50">50 Hz</option>
+        </select>
+      </label>
+      <span id="rate-effective" class="rate-effective"></span>
+      <div id="conn" class="conn conn-down">SERVER OFFLINE</div>
+    </div>
+  </header>
+
+  <nav id="tabbar" class="tabbar">
+    <!-- tab buttons rendered by layout.js -->
+    <button id="tab-add" class="tab tab-add" title="add tab">+</button>
+    <span class="tabbar-spacer"></span>
+    <button id="widget-add" class="widget-add" title="add widget">+ widget</button>
+  </nav>
+
+  <main id="grid" class="grid-stack"></main>
+
+  <!-- field picker popup: lists available fields, buttons choose the
+       widget type to add -->
+  <div id="picker" class="picker hidden">
+    <div class="picker-box">
+      <div class="picker-head">
+        <span>add widget</span>
+        <button id="picker-close" class="picker-close">&times;</button>
+      </div>
+      <div class="picker-special">
+        <span class="picker-name">vessel status</span>
+        <button data-type="status" data-field="">+ status</button>
+      </div>
+      <div class="picker-special picker-xy">
+        <span class="picker-name">relation plot</span>
+        <select id="xy-y" title="vertical axis"></select>
+        <span class="picker-vs">vs</span>
+        <select id="xy-x" title="horizontal axis"></select>
+        <button id="xy-add">+ xy plot</button>
+      </div>
+      <div id="picker-fields" class="picker-fields"></div>
+    </div>
+  </div>
+
+  <script src="lib/gridstack.min.js"></script>
+  <script src="lib/uplot.iife.min.js"></script>
+  <script src="units.js"></script>
+  <script src="widgets.js"></script>
+  <script src="layout.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

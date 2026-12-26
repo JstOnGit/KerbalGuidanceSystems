@@ -1,0 +1,409 @@
+========================================================================
+KERBAL GUIDANCE SYSTEMS - IMPLEMENTED FEATURES
+========================================================================
+Living documentation of what exists and how it behaves. plan.txt
+tracks only work still ahead; when a feature lands, its spec moves
+here and the plan entry is removed.
+
+========================================================================
+1. RADAR ALTIMETER PARTS (3 tiers)
+========================================================================
+Parts (Control / "Command and Control" category, manufacturer
+"KerbalGuidanceSystems", placeholder model: Communotron 16-S /
+SurfAntenna, uniformly scaled per tier):
+
+  part               cfg               accuracy  mass     EC/s   Mits/sample  cost  tech
+  Basic Radar        part.cfg          10 m      0.020 t  0.02   0.5          600   survivability
+  Radar Altimeter    partRadar.cfg     1 m       0.010 t  0.1    0.8          2500  engineering101
+  Advanced Radar     partAdvanced.cfg  0.01 m    0.005 t  0.5    1.2          12000 precisionEngineering
+
+  dataMit is a cfg-tunable KSPField; more precise instruments cost
+  more bandwidth. Editor tooltip module-info comes from the native
+  GetInfo() override (accuracy, EC draw, data rate).
+
+Behavior (KGSModuleAltimeter):
+- Reports AGL = vessel.altitude - vessel.terrainAltitude, clamped >= 0,
+  quantized to the part's accuracy step (basic jumps in 10 m chunks,
+  advanced resolves centimeters).
+- "Altimeter: On/Off" toggle in the part menu (flight + editor).
+  Off = no data, no EC drain.
+- Drains ecPerSecond continuously while on; if the vessel can't supply
+  at least half the requested charge, the unit stops reporting
+  (no power = no data).
+- No own battery - draws straight from vessel charge.
+- "Radar Alt" readout in the part menu shows the live quantized value.
+- Pushes to the telemetry bus under field id kgs.alt_agl.<persistentId>.
+- Display precision (decimal places) is derived from accuracy:
+  -log10(step) with a small epsilon against float error; basic and
+  standard show whole meters, advanced shows 2 decimals. The precision
+  rides along in the field metadata so the dashboard formats correctly.
+
+========================================================================
+2. STOCK INSTRUMENT INTEGRATION
+========================================================================
+Runtime injection - NO ModuleManager dependency. StockSensorInjector
+(KSPAddon Flight) scans every loaded vessel's parts; any part carrying
+a stock ModuleEnviroSensor gets KGSModuleStockSensorAdapter added on
+the fly (Part.AddModule). Works for new craft and existing saves.
+Runtime-added modules are stripped by the game on each save load and
+re-injected; the "index exceeds module count" warnings in KSP.log are
+expected and harmless. Modules added this way never receive OnStart,
+so all adapters lazily initialize on first FixedUpdate.
+
+Each stock sensor gains a power toggle labeled after the instrument
+("Thermometer: On/Off" etc.), exactly like the altimeter. When on it
+drains EC; out of power = no data. The stock science toggle/readout
+is untouched and independent - it does not affect telemetry.
+
+STOCK SENSOR CONSUMPTION NEUTRALIZED: unknown to us at first, stock
+ModuleEnviroSensor hardcodes its own ElectricCharge input resource in
+OnLoad (~0.4 EC/min, drained only while the stock readout toggle is
+active - verified via IL of OnLoad/FixedUpdate). Since the KGS power
+toggle IS the power model now, the adapter clears the sensor's
+resHandler.inputResources once per instance (reflection; re-applied
+after every vessel load) so the vessel never pays both prices. The
+stock readout keeps working, it just no longer drains extra EC.
+
+  part           field label      unit    EC/s   Mits/sample  source
+  -------------  ---------------  ------  -----  -----------  ----------------------------------------
+  Thermometer    Temperature      K       0.005  0.4          part.temperature
+  Barometer      Static pressure  kPa     0.005  0.4          vessel.staticPressurekPa
+  Accelerometer  Acceleration     g       0.01   1.0          vessel.geeForce
+  Gravimeter     Local gravity    m/s^2   0.02   0.6          FlightGlobals.getGeeForceAtPosition(
+                                                               part position).magnitude
+
+  (accelerometer costs most - it reports 3 axes)
+
+Sources were verified against the actual ModuleEnviroSensor IL
+(tools/DumpSensor.cs - reflection IL decoder, reusable for future
+stock-behavior questions). Notably the stock thermometer shows the
+PART's own core temperature in Kelvin, not ambient atmosphere.
+Stock edge-case displays ("MINIMAL", "IN VACUUM!", "TOO FAR FROM
+OBJECT!") are not reproduced - telemetry reports the raw value.
+
+========================================================================
+3. ANTENNA POWER SYSTEM
+========================================================================
+KGSModuleAntennaPower is injected (same mechanism as sensors) onto
+ANY part carrying a ModuleDataTransmitter - stock or modded. This
+includes probe cores and cockpits with internal 5k antennas.
+
+- "Antenna Power: On/Off" button in the part menu. Implemented as a
+  KSPEvent with guiActiveUncommand (the stock antenna-deploy
+  mechanism), so it stays usable with no connection and no crew -
+  an off antenna can always be switched back on (no deadlock).
+- EC drain scales with the antenna's own antennaPower stat:
+      EC/s = 0.01 * sqrt(antennaPower / 500,000)
+  sqrt compresses the huge stock range so weak antennas are cheap
+  while top dishes are a real power budget item:
+      internal pod/probe (5k)   0.001   Communotron 16 (500k)  0.010
+      HG-5 relay (5M)           0.032   DTS-M1 / RA-2 (2G)     0.063
+      RA-15 (15G)               0.173   88-88 / RA-100 (100G)  0.447
+  Mod example: JX2Antenna's 1000G relay would draw ~14.1 EC/s.
+- LINK CONSEQUENCE: while off, the transmitter's antennaPower is
+  zeroed (restored when back on), so the antenna stops counting
+  toward CommNet. Turn every antenna off and the vessel loses its
+  connection - which also cuts dashboard telemetry (see Section 6).
+  Original power is captured once and persisted (basePower).
+- Retracted deployable antennas draw nothing (they can't transmit
+  in stock anyway); deploy state via ModuleDeployablePart.
+- "Power draw" readout in the part menu shows the live EC/s rate.
+- BANDWIDTH MODEL: antennas provide uplink bandwidth from their
+  stock in-game speed - packetSize/packetInterval in Mits/s, read
+  from prefab prototypes (Communotron 16 = 3.3, DTS-M1 = 5.7,
+  RA-100 = 11.4, 88-88 = 20 Mits/s). Powered-off or retracted
+  antennas contribute nothing; active antennas sum.
+  Every instrument costs data per telemetry sample:
+      basic/radar/advanced altimeter   0.5 / 0.8 / 1.2 Mits
+        (cfg-tunable dataMit field; precision = more data)
+      thermometer/barometer            0.4 Mits each
+      accelerometer                    1.0 Mits (3 axes)
+      gravimeter                       0.6 Mits
+  ALLOCATION RULES (KGSBandwidth.Compute, shared by server + antennas):
+  - The user selects the dashboard update rate (0.1-50 Hz, default 5)
+    in the in-game settings window or the dashboard's rate selector
+    (GET /api/rate?hz=N, persisted in settings.cfg). Telemetry is
+    never transmitted faster than this rate - demand = frame data x
+    selected rate. The dashboard adapts its poll timer to the
+    server's effective rate and shows it ("eff. N Hz").
+  - INSTRUMENTS THEMSELVES ALWAYS SAMPLE AT 50 Hz onto the bus -
+    the rate limit only applies to transmission, so guidance
+    computers (M3) get full-rate data regardless.
+  - While science is NOT transmitting: telemetry may use the whole
+    capacity (if demand exceeds it, the effective rate drops below
+    the selected one - more instruments = slower updates).
+  - While science IS transmitting: telemetry is capped at HALF the
+    capacity (throttled just enough that science keeps its half),
+    and science consumes ALL the bandwidth telemetry is not using -
+    more than half whenever telemetry leaves room.
+  - Science speed is dynamic: packetInterval scales to the allocated
+    bandwidth (recomputed per antenna every 0.5 s, reverted to the
+    stock interval when idle). packetResourceCost is zeroed - science
+    costs no extra EC since the antenna already drains continuously.
+  - The API exposes "rate" (seconds per frame) and "hz" (effective
+    update rate) in /api/telemetry.
+- EDITOR TOOLTIPS: KGSPartInfoAnnotator (KSPAddon MainMenu, once)
+  patches AvailablePart.moduleInfos at startup. Key knowledge: a
+  ModuleInfo's "info" text is the right-hand section content, while
+  "primaryInfo" lands in the left stats box; moduleName holds the
+  PRINTABLE title ("Enviro Sensor"), not the class name.
+  - Antennas: prefab packetResourceCost zeroed, the Data Transmitter
+    section regenerated from the prototype with the stock
+    "When Transmitting" block CUT, and a stock-styled Requires line
+    appended (constant power draw, EC/sec).
+  - Stock sensors: the sensor section (which in stock is ONLY the
+    hardcoded consumption line) is REPLACED wholesale with
+    "Packet size: X Mits" + Requires EC/sec in stock style.
+  - KGS's own parts use native GetInfo() overrides in the same
+    format (Accuracy / Packet size / Requires).
+  Logged: "[KGS] tooltip info patched: N antennas, M instruments".
+
+MOD CONFLICTS (KGSModCompat): if an assembly whose name contains
+"remotetech", "kerbalism" or "antennaconsum" is loaded, antenna
+injection AND editor annotation are fully suppressed - those mods'
+own power/comm models take priority. Detection is cached and logged.
+Mod antennas using the stock ModuleDataTransmitter (the common case:
+Near Future Exploration, BDB, Tantares, Restock+, JX2Antenna, ...)
+are supported with zero extra code and self-balance via the curve.
+
+========================================================================
+4. TELEMETRY BUS
+========================================================================
+TelemetryBus (static, per-flight): registry of fields keyed by id,
+each {id, vesselId, label, unit, type, source, precision, value, t}.
+Register/SetValue/Unregister. TelemetryBusHost (KSPAddon Flight)
+clears state on flight load. Doubles as the /api/fields source.
+Guidance computers (M3) will read this same bus on-board.
+
+========================================================================
+5. EMBEDDED WEB SERVER + API
+========================================================================
+KGSWebServer: KSPAddon(Instantly, once) + DontDestroyOnLoad - without
+it the addon died on scene transitions (fixed early). Hand-rolled
+HTTP on TcpListener (~250 lines, zero deps; NOT HttpListener which
+needs admin URL ACL on Windows). GET-only, thread per request.
+
+Endpoints:
+  GET /               static dashboard files from
+                      GameData/KerbalGuidanceSystems/WebUI/
+  GET /api/telemetry  JSON snapshot {t, status, rate, hz, vessel,
+                      fields[]} - rate = seconds per frame, hz =
+                      effective update rate after bandwidth
+                      constraints; status: ok | nolink | no_vessel.
+                      Responses are cache-held for the frame duration
+                      (see bandwidth model in Section 3)
+  GET /api/fields     self-describing field registry incl. precision
+                      and per-field bandwidth cost (data, Mits)
+  GET /api/vessel     vessel meta (name, body, situation)
+  GET /api/rate       {"hz":N} current user-selected update rate
+  GET /api/rate?hz=N  set the update rate (clamped 0.1-50, persisted,
+                      pacing cache dropped so it applies immediately)
+
+CommNet gating: telemetry flows only while the vessel has a real
+CommNet connection (CommNetVessel.IsConnected); crew does NOT
+substitute. With no link, NO data crosses at all: field values are
+stripped server-side and each field goes out as metadata-only with
+state "nolink", so the dashboard renders "--" for cards that exist
+but can never leak a live or stale value. The server still responds
+(status "nolink") so the dashboard can tell "link down" from
+"server dead".
+
+Settings (KGSSettings, persisted in PluginData/settings.cfg):
+  enabled, port (default 7925), bindLan,
+  telemetryRateHz (default 5, clamped 0.1-50 - the user-selected
+  dashboard update rate that caps telemetry transmission).
+Port collisions auto-scan +1..+50 for the first free port; only the
+configured port is persisted, never the scan result.
+
+========================================================================
+6. TOOLBAR SETTINGS UI
+========================================================================
+KGSAppButton: ApplicationLauncher button (teal radar-ring icon drawn
+programmatically, 38px, no asset file) in all scenes. Opens an IMGUI
+window with: server enable toggle, port field, dashboard update rate
+field (Hz), LAN/localhost toggle, Apply (save + rebind), status line
+showing the ACTUAL bound URL, "Open Dashboard" (Application.OpenURL
+-> default browser) and "Copy URL" buttons.
+
+Bind modes: localhost (127.0.0.1, default, no firewall prompt) or
+LAN (0.0.0.0 - tablet/second monitor; read-only telemetry only).
+
+========================================================================
+7. WEB DASHBOARD v2 (configurable widget grid)
+========================================================================
+WebUI/ - plain JS plus two vendored MIT libs in WebUI/lib/:
+gridstack.js 10.3.1 (drag/resize grid) and uPlot 1.6.30 (charts).
+Files: index.html, app.js (poll loop + picker), widgets.js (widget
+type registry), layout.js (grid/tabs/persistence), style.css.
+
+POLLING: unchanged from v1 - adaptive, follows the server's frame
+time, 500 ms heartbeat without link; header keeps the rate selector
+and "eff. N Hz" readout. Every snapshot is distributed to all
+visible widgets.
+
+WIDGETS: header (drag handle, title, remove button) + body.
+  - readout: big number in the field's own precision + unit + source
+  - chart: uPlot time series, seconds-ago x labels, time window
+    30/60/300 s selectable per widget in its header; history is
+    accumulated client-side per poll; ResizeObserver keeps the plot
+    fitted to its cell
+  - dial: canvas-drawn 270-degree analog gauge (arc, needle, tick
+    labels, digital readout). AUTO-RANGING: min/max expand to fit
+    observed values with 10% padding - never shrinks back within a
+    session (limitation, manual ranges are future work)
+  - xyplot: relation plot of one field against another (y vs x),
+    both picked in the picker. Points accumulate in acquisition
+    order (buffer capped at 1500, "clear" button in the header) but
+    draw sorted by x since uPlot needs ascending x. Axis labels use
+    the field names once metadata arrives. AXES STAY IN NATIVE UNITS
+    - no unit conversion on xyplot yet (limitation)
+  - status: vessel name/body/situation + link state + effective Hz
+
+UNIT CONVERSION (units.js): readout/chart/dial widgets get a unit
+<select> in their header once the field's native unit is known.
+Conversions: m/km/ft, K/C/F, kPa/hPa/atm/bar, g<->m/s^2. Histories
+always store NATIVE values and convert at render time, so switching
+units never corrupts accumulated data. Decimals adapt to the
+conversion magnitude (m->km gains digits). The selection persists
+per widget in the layout.
+Widgets show honest no-data states ("--" + dimmed) when their field
+drops out (sensor off / no link); they are never removed
+automatically. Duplicates of the same field are allowed (e.g. two
+charts with different windows).
+
+FIELD PICKER: "+ widget" in the tab bar opens a popup listing every
+field from /api/fields with "+ readout" / "+ chart" buttons, plus a
+"vessel status" entry. (Deviation from plan: no per-field hide/show
+or ?fields= filter - duplicates are harmless and the picker is
+small.)
+
+TABS: named tabs in the tab bar; click switches, double-click
+renames, x deletes (confirm), "+" adds. Each tab is an independent
+grid. The active tab rides in the URL hash (#tab=Name), so multiple
+browser windows can each pin a different tab - e.g. tablet on
+charts, monitor on readouts.
+
+PERSISTENCE: layouts serialize to localStorage "kgs.layout.v2" on
+every change (drag/resize/add/remove/tab ops). Positions are read
+back from gridstack nodes. Reloading restores everything. First run
+(no save) auto-populates "Main" with a status widget plus one
+readout per live field - the v1 experience as a starting point.
+
+DEV TESTING: tools/mock-server.py serves WebUI with synthetic
+telemetry on :8399 (no KSP needed) - used to verify the whole
+framework in a browser before shipping.
+WEBUI-ONLY UPDATES: since the server reads statics per request, UI
+work installs without restarting KSP - copy only the WebUI folder:
+  robocopy GameData\KerbalGuidanceSystems\WebUI <game>\GameData\KerbalGuidanceSystems\WebUI /MIR /R:1 /W:1
+(careful in git bash: MSYS_NO_PATHCONV=1 or robocopy flags get
+mangled into paths)
+
+========================================================================
+8. DEV WORKFLOW
+========================================================================
+- Build:  tools\build.bat - VS 2022 BuildTools Roslyn csc compiles
+  src\KGS.Common\*.cs then src\KGS.Plugin\*.cs (wildcard, new files
+  automatic) directly into GameData\KerbalGuidanceSystems\Plugins\.
+  No .NET SDK or targeting packs needed; references KSP managed
+  assemblies via %KSPDIR% (default D:\KSP\KSP_1.12.5_KGS).
+  KGS.Common is net48 for now (netstandard2.0 needs the SDK).
+- Install: tools\copy-to-gamedata.bat robocopies GameData\KGS into
+  the game folder. KSP MUST BE CLOSED - locked DLLs can't overwrite;
+  the script uses /R:2 /W:1 to fail fast instead of hanging.
+- tools\DumpSensor.cs / DumpAttr.cs - reflection IL inspectors for
+  answering "what does stock actually do" questions.
+- Release: tools\pack-release.bat builds + stages + zips
+  release\KerbalGuidanceSystems-0.1.0.zip (GameData/ layout, LICENSE
+  + README inside the mod folder, user state excluded: settings.cfg,
+  logs, onboard caches). LICENSE is MIT; KerbalGuidanceSystems.netkan
+  is a stub pending a github repo url.
+
+========================================================================
+9. SAMPLE RATE SELECTOR (M1.5)
+========================================================================
+- Every instrument (3 altimeter tiers + 4 stock adapters) has a
+  persisted PAW selector: 1/2/5/10/25/50 Hz, default 50.
+- The rate is a production cap: the instrument physically produces no
+  new measurements faster. Logs and bandwidth both follow it.
+- Bandwidth demand is weighted per instrument:
+  demand = sum(dataMit x min(instrumentRate, dashboardRate)).
+  Slowing an instrument is THE memory- and bandwidth-management tool:
+  a thermometer at 1 Hz costs almost nothing anywhere.
+
+========================================================================
+10. GUIDANCE COMPUTER PARTS + DATA LOGGING (M1.5)
+========================================================================
+- 15 parts: 3 tiers x 5 stock diameters (0.625/1.25/1.875/2.5/3.75 m),
+  Control category, placeholder probeStackSmall model.
+    tier       memory   EC/s     tech node
+    ---------  -------  -------  ----------------
+    Basic      8 MB     0.02     survivability
+    Standard   128 MB   0.05     flightControl
+    Advanced   2048 MB  0.1      advFlightControl
+  Mass/cost scale with diameter^2; brain (memory) is per-tier only.
+  8 MB is ~400k csv rows (~27 min of a 5-instrument suite at 50 Hz,
+  ~22 h with everything slowed to 1 Hz).
+- PAW: Computer on/off, Data logging on/off, mission name display,
+  Rename mission button (small IMGUI text popup), Memory readout,
+  Erase stored data, Transmit stored data.
+- Toolbar window master switch flips data collection for ALL computers
+  on the active vessel at once (shows n/m state).
+- OFFLINE log: while logging is on, the computer is powered, and a
+  mission name is set, every instrument sample hits the telemetry bus
+  and is written as a csv row "met,value" (invariant culture) into the
+  hidden onboard cache saves/<save>/kgs-onboard/<computerPid>/. One file per
+  instrument per session; memory usage = actual csv bytes, reconciled
+  with disk on load. MEMORY FULL = recording stops for that computer.
+  Files are released into saves/<save>/logs/<mission>/offline/ ONLY on
+  vessel recovery (onVesselRecovered); unrecovered vessels keep their
+  data in the cache forever (manual salvage possible).
+- PLAYBACK transmission: the Transmit button streams stored rows
+  oldest-first through the SCIENCE bandwidth share (never touches the
+  telemetry portion; halves evenly with concurrent stock science).
+  Rows append progressively to the mission offline log AND free memory
+  as they leave, so partial transmission yields partial data. Stalls
+  (does not cancel) on link loss or power failure. Cost model: honest
+  bit count of the csv bytes, 1 Mit = 1 Mbit - playback is fast by
+  design; tunable constant BytesPerMit in KGSDataLogger.
+- ONLINE log: frames ACTUALLY transmitted to the dashboard are logged
+  directly into saves/<save>/logs/<mission>/online/ by the web server frame
+  production - naturally sparse under bandwidth starvation, empty
+  during blackouts, empty when nobody is listening.
+- Filenames: <key>_<producerPartHex>_<zeroPaddedSessionStartMet>.csv
+  under saves/<save>/logs/<mission>/{online,offline}/. New session file on vessel
+  identity change (dock/undock) or backwards mission-clock jump -
+  NOT on time warp. Zero-padding makes filename sort chronological.
+- Parallel logging: multiple computers with different mission names
+  each record a complete copy into their own mission folder. Same
+  names deduplicate filenames by computer part id.
+- The computer is the future M3 compute part; logging is its first job.
+
+CRASH LESSON (2026-12): never hook GameEvents with static method
+  delegates - KSP's EventData.Add throws NullReferenceException on
+  them. Worse, doing it in KGSWebServer.Awake killed server startup,
+  which took down the web UI, online logging AND recovery release in
+  one shot. Pattern that works (see StockSensorInjector): instance
+  methods on a persistent MonoBehaviour, plus the hookup wrapped in
+  its own try/catch AFTER StartServer so event wiring can never take
+  the server down again.
+
+========================================================================
+11. DASHBOARD LOGICAL INSTRUMENT KEYS
+========================================================================
+- Widgets bind to instrument TYPE keys (altimeter.basic/.radar/
+  .advanced, sensor.thermometer/barometer/accelerometer/gravimeter),
+  not part-instance ids. Server resolves keys to whatever part
+  provides the instrument on the current vessel.
+- /api/catalog endpoint returns the static instrument catalog
+  (key/label/unit/precision/source), so the picker is always fully
+  populated - layout design needs no vessel and no link.
+- A vessel lacking an instrument simply yields no data in its widgets.
+  Layouts are vessel-independent: fly a different ship, same dashboard.
+- Multiple same-type instruments: first match wins (per-instance
+  binding is future work if ever needed).
+- Keys and instance ids never collide syntactically, so one matcher
+  handles both and legacy saved layouts keep working.
+
+========================================================================
+END OF FEATURES
+========================================================================

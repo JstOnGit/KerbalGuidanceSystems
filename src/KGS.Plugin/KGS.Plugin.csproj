@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Classic-style project. Canonical build is tools\build.bat (Roslyn csc,
+     no targeting packs required). This file exists for IDE browsing.
+     Set KSPDIR env var to your KSP install for IDE reference resolution. -->
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <OutputType>Library</OutputType>
+    <AssemblyName>KGS.Plugin</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <OutputPath>..\..\GameData\KerbalGuidanceSystems\Plugins\</OutputPath>
+    <KSPDir Condition=" '$(KSPDir)' == '' ">D:\KSP\KSP_1.12.5_KGS</KSPDir>
+    <KSPManaged>$(KSPDir)\KSP_x64_Data\Managed</KSPManaged>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+    <DebugSymbols>true</DebugSymbols>
+    <Optimize>false</Optimize>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(KSPManaged)\Assembly-CSharp.dll"><Private>false</Private></Reference>
+    <Reference Include="$(KSPManaged)\UnityEngine.dll"><Private>false</Private></Reference>
+    <Reference Include="$(KSPManaged)\UnityEngine.CoreModule.dll"><Private>false</Private></Reference>
+    <Reference Include="$(KSPManaged)\UnityEngine.IMGUIModule.dll"><Private>false</Private></Reference>
+    <Reference Include="$(KSPManaged)\UnityEngine.InputLegacyModule.dll"><Private>false</Private></Reference>
+    <ProjectReference Include="..\KGS.Common\KGS.Common.csproj"><Private>true</Private></ProjectReference>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

@@ -1,0 +1,191 @@
+==== GetConsumedResources ====
+0: ldarg.0
+1: ldfld  ModuleEnviroSensor.consumedResources
+6: ret
+==== Toggle ====
+0: ldarg.0
+1: ldarg.0
+2: ldfld  ModuleEnviroSensor.sensorActive
+7: ldc.i4.0
+8: ceq
+10: stfld  ModuleEnviroSensor.sensorActive
+15: ret
+==== OnAwake ====
+0: ldarg.0
+1: ldfld  ModuleEnviroSensor.consumedResources
+6: brtrue.s
+8: ldarg.0
+9: newobj  List`1..ctor
+14: stfld  ModuleEnviroSensor.consumedResources
+19: br.s
+21: ldarg.0
+22: ldfld  ModuleEnviroSensor.consumedResources
+27: callvirt  List`1.Clear
+32: ldc.i4.0
+33: stloc.0
+34: ldarg.0
+35: ldfld  PartModule.resHandler
+40: ldfld  ModuleResourceHandler.inputResources
+45: callvirt  List`1.get_Count
+50: stloc.1
+51: br.s
+53: ldarg.0
+54: ldfld  ModuleEnviroSensor.consumedResources
+59: call  PartResourceLibrary.get_Instance
+64: ldarg.0
+65: ldfld  PartModule.resHandler
+70: ldfld  ModuleResourceHandler.inputResources
+75: ldloc.0
+76: callvirt  List`1.get_Item
+81: ldfld  ModuleResource.name
+86: callvirt  PartResourceLibrary.GetDefinition
+91: callvirt  List`1.Add
+96: ldloc.0
+97: ldc.i4.1
+98: add
+99: stloc.0
+100: ldloc.0
+101: ldloc.1
+102: blt.s
+104: ret
+==== FixedUpdate ====
+0: ldarg.0
+1: ldfld  ModuleEnviroSensor.sensorActive
+6: brfalse
+11: ldarg.0
+12: call  PartModule.get_part
+17: ldfld  Part.started
+22: brfalse
+27: call  TimeWarp.get_fixedDeltaTime
+32: pop
+33: ldarg.0
+34: ldfld  PartModule.resHandler
+39: ldarg.0
+40: ldflda  ModuleEnviroSensor.readoutInfo
+45: ldc.r8
+54: ldc.r8
+63: ldc.i4.1
+64: ldc.i4.1
+65: callvirt  ModuleResourceHandler.UpdateModuleResourceInputs
+70: brfalse
+75: call  UIPartActionController.get_Instance
+80: ldnull
+81: call  Object.op_Inequality
+86: brfalse
+91: call  UIPartActionController.get_Instance
+96: ldarg.0
+97: call  PartModule.get_part
+102: ldc.i4.0
+103: callvirt  UIPartActionController.ItemListContains
+108: brfalse
+113: ldarg.0
+114: ldfld  ModuleEnviroSensor.sensorType
+119: stloc.0
+120: ldloc.0
+121: switch  switch(4)
+142: ret
+143: ldarg.0
+144: ldarg.0
+145: call  PartModule.get_part
+150: ldflda  Part.temperature
+155: ldstr  token:7003c1e2
+160: call  Double.ToString
+165: ldstr  token:70003184
+170: ldsfld  ModuleEnviroSensor.cacheAutoLOC_7001406
+175: call  String.Concat
+180: stfld  ModuleEnviroSensor.readoutInfo
+185: ret
+186: ldarg.0
+187: call  PartModule.get_vessel
+192: callvirt  Vessel.get_orbit
+197: ldfld  Orbit.altitude
+202: ldarg.0
+203: call  PartModule.get_vessel
+208: callvirt  Vessel.get_orbit
+213: ldfld  Orbit.referenceBody
+218: ldfld  CelestialBody.Radius
+223: ldc.r8
+232: mul
+233: bgt.un.s
+235: ldarg.0
+236: ldstr  token:7003c1ec
+241: ldc.i4.1
+242: newarr  String
+247: dup
+248: ldc.i4.0
+249: ldarg.0
+250: call  Component.get_transform
+255: callvirt  Transform.get_position
+260: call  Vector3d.op_Implicit
+265: call  FlightGlobals.getGeeForceAtPosition
+270: stloc.2
+271: ldloca.s
+273: call  Vector3d.get_magnitude
+278: stloc.3
+279: ldloca.s
+281: ldstr  token:7003c20c
+286: call  Double.ToString
+291: stelem.ref
+292: call  Localizer.Format
+297: stfld  ModuleEnviroSensor.readoutInfo
+302: ret
+303: ldarg.0
+304: ldsfld  ModuleEnviroSensor.cacheAutoLOC_6004058
+309: stfld  ModuleEnviroSensor.readoutInfo
+314: ret
+315: ldarg.0
+316: ldarg.0
+317: call  PartModule.get_vessel
+322: ldflda  Vessel.geeForce
+327: ldstr  token:7003c218
+332: call  Double.ToString
+337: ldsfld  ModuleEnviroSensor.cacheAutoLOC_7001413
+342: call  String.Concat
+347: stfld  ModuleEnviroSensor.readoutInfo
+352: ret
+353: ldarg.0
+354: call  PartModule.get_vessel
+359: ldfld  Vessel.staticPressurekPa
+364: stloc.1
+365: ldloc.1
+366: ldc.r8
+375: ble.un.s
+377: ldarg.0
+378: ldloca.s
+380: ldstr  token:7003c226
+385: call  Double.ToString
+390: ldstr  token:70003184
+395: ldsfld  ModuleEnviroSensor.cacheAutoLOC_7001410
+400: call  String.Concat
+405: stfld  ModuleEnviroSensor.readoutInfo
+410: ret
+411: ldloc.1
+412: ldc.r8
+421: ble.un.s
+423: ldarg.0
+424: ldsfld  ModuleEnviroSensor.cacheAutoLOC_6004059
+429: stfld  ModuleEnviroSensor.readoutInfo
+434: ret
+435: ldarg.0
+436: ldsfld  ModuleEnviroSensor.cacheAutoLOC_6004060
+441: stfld  ModuleEnviroSensor.readoutInfo
+446: ret
+447: ldarg.0
+448: ldfld  ModuleEnviroSensor.readoutInfo
+453: ldsfld  ModuleEnviroSensor.cacheAutoLOC_237153
+458: call  String.op_Inequality
+463: brfalse.s
+465: ldarg.0
+466: ldsfld  ModuleEnviroSensor.cacheAutoLOC_237153
+471: stfld  ModuleEnviroSensor.readoutInfo
+476: ret
+477: ldarg.0
+478: ldsfld  ModuleEnviroSensor.cacheAutoLOC_237153
+483: stfld  ModuleEnviroSensor.readoutInfo
+488: ret
+==== GetInfo ====
+0: ldarg.0
+1: ldfld  PartModule.resHandler
+6: ldc.r8
+15: callvirt  ModuleResourceHandler.PrintModuleResources
+20: ret

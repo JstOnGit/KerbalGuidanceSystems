@@ -1,0 +1,457 @@
+==== CompilePartInfo ====
+0: ldc.i4.0
+1: stloc.0
+2: ldarg.2
+3: callvirt  Object.GetType
+8: ldtoken  Part
+13: call  Type.GetTypeFromHandle
+18: callvirt  Type.IsSubclassOf
+23: brfalse
+28: newobj  ModuleInfo..ctor
+33: stloc.s
+35: ldarg.2
+36: isinst  IModuleInfo
+41: brfalse.s
+43: ldarg.2
+44: isinst  IModuleInfo
+49: stloc.s
+51: ldloc.s
+53: ldloc.s
+55: callvirt  IModuleInfo.GetModuleTitle
+60: stfld  ModuleInfo.moduleName
+65: ldloc.s
+67: ldloc.s
+69: callvirt  IModuleInfo.GetDrawModulePanelCallback
+74: stfld  ModuleInfo.onDrawWidget
+79: ldloc.s
+81: ldloc.s
+83: callvirt  IModuleInfo.GetInfo
+88: callvirt  String.Trim
+93: stfld  ModuleInfo.info
+98: ldloc.s
+100: ldloc.s
+102: callvirt  IModuleInfo.GetPrimaryField
+107: stfld  ModuleInfo.primaryInfo
+112: br.s
+114: ldloc.s
+116: ldarg.2
+117: callvirt  Part.get_ClassName
+122: call  KSPUtil.PrintModuleName
+127: stfld  ModuleInfo.moduleName
+132: ldloc.s
+134: ldarg.2
+135: callvirt  Part.drawStats
+140: callvirt  String.Trim
+145: stfld  ModuleInfo.info
+150: ldloc.s
+152: ldfld  ModuleInfo.info
+157: call  String.IsNullOrEmpty
+162: brfalse.s
+164: ldloc.s
+166: ldfld  ModuleInfo.onDrawWidget
+171: brfalse.s
+173: ldarg.1
+174: ldfld  AvailablePart.moduleInfos
+179: ldloc.s
+181: callvirt  List`1.Add
+186: ldstr  token:70000a5b
+191: stloc.1
+192: ldnull
+193: stloc.3
+194: ldc.i4.0
+195: stloc.s
+197: ldarg.2
+198: callvirt  Part.get_Modules
+203: callvirt  PartModuleList.get_Count
+208: stloc.s
+210: br
+215: ldarg.2
+216: callvirt  Part.get_Modules
+221: ldloc.s
+223: callvirt  PartModuleList.get_Item
+228: stloc.2
+229: newobj  ModuleInfo..ctor
+234: stloc.s
+236: ldloc.2
+237: isinst  IModuleInfo
+242: brfalse
+247: ldloc.2
+248: isinst  IModuleInfo
+253: stloc.s
+255: ldloc.s
+257: ldloc.s
+259: callvirt  IModuleInfo.GetModuleTitle
+264: stfld  ModuleInfo.moduleName
+269: ldloc.s
+271: ldloc.s
+273: callvirt  IModuleInfo.GetDrawModulePanelCallback
+278: stfld  ModuleInfo.onDrawWidget
+283: ldloc.s
+285: ldloc.s
+287: callvirt  IModuleInfo.GetInfo
+292: callvirt  String.Trim
+297: stfld  ModuleInfo.info
+302: ldloc.2
+303: ldfld  PartModule.showUpgradesInModuleInfo
+308: brfalse.s
+310: ldloc.2
+311: callvirt  PartModule.HasUpgrades
+316: brfalse.s
+318: ldloc.s
+320: dup
+321: ldfld  ModuleInfo.info
+326: ldstr  token:7000322a
+331: ldloc.2
+332: callvirt  PartModule.PrintUpgrades
+337: call  String.Concat
+342: stfld  ModuleInfo.info
+347: ldloc.s
+349: ldloc.s
+351: callvirt  IModuleInfo.GetPrimaryField
+356: stfld  ModuleInfo.primaryInfo
+361: ldloc.s
+363: ldfld  ModuleInfo.moduleName
+368: call  ModulePartVariants.GetTitle
+373: call  String.op_Equality
+378: brfalse.s
+380: ldloc.2
+381: stloc.3
+382: br.s
+384: ldloc.s
+386: ldloc.2
+387: callvirt  PartModule.get_GUIName
+392: dup
+393: brtrue.s
+395: pop
+396: ldloc.2
+397: ldfld  PartModule.moduleName
+402: call  KSPUtil.PrintModuleName
+407: stfld  ModuleInfo.moduleName
+412: ldloc.s
+414: ldloc.2
+415: callvirt  PartModule.GetModuleDisplayName
+420: stfld  ModuleInfo.moduleDisplayName
+425: ldloc.s
+427: ldloc.2
+428: callvirt  PartModule.GetInfo
+433: callvirt  String.Trim
+438: stfld  ModuleInfo.info
+443: ldloc.2
+444: ldfld  PartModule.showUpgradesInModuleInfo
+449: brfalse.s
+451: ldloc.2
+452: callvirt  PartModule.HasUpgrades
+457: brfalse.s
+459: ldloc.s
+461: dup
+462: ldfld  ModuleInfo.info
+467: ldstr  token:7000322a
+472: ldloc.2
+473: callvirt  PartModule.PrintUpgrades
+478: call  String.Concat
+483: stfld  ModuleInfo.info
+488: ldloc.2
+489: isinst  ModuleCommand
+494: brfalse.s
+496: ldc.i4.1
+497: stloc.0
+498: ldloc.s
+500: ldloc.2
+501: callvirt  PartModule.GetModuleDisplayName
+506: stfld  ModuleInfo.moduleDisplayName
+511: ldloc.s
+513: ldfld  ModuleInfo.moduleDisplayName
+518: ldstr  token:70000a5b
+523: call  String.op_Equality
+528: brfalse.s
+530: ldloc.s
+532: ldloc.s
+534: ldfld  ModuleInfo.moduleName
+539: stfld  ModuleInfo.moduleDisplayName
+544: ldloc.s
+546: ldfld  ModuleInfo.info
+551: call  String.IsNullOrEmpty
+556: brfalse.s
+558: ldloc.s
+560: ldfld  ModuleInfo.onDrawWidget
+565: brfalse.s
+567: ldarg.1
+568: ldfld  AvailablePart.moduleInfos
+573: ldloc.s
+575: callvirt  List`1.Add
+580: ldloc.1
+581: ldsfld  String.Empty
+586: call  String.op_Inequality
+591: brfalse.s
+593: ldloc.1
+594: ldstr  token:7000322a
+599: call  String.Concat
+604: stloc.1
+605: ldloc.1
+606: ldloc.s
+608: ldfld  ModuleInfo.info
+613: call  String.Concat
+618: stloc.1
+619: ldloc.s
+621: ldc.i4.1
+622: add
+623: stloc.s
+625: ldloc.s
+627: ldloc.s
+629: blt
+634: ldarg.1
+635: ldloc.1
+636: stfld  AvailablePart.moduleInfo
+641: ldarg.1
+642: ldfld  AvailablePart.moduleInfos
+647: ldsfld  <>c.<>9__60_0
+652: dup
+653: brtrue.s
+655: pop
+656: ldsfld  <>c.<>9
+661: ldftn  <>c.<CompilePartInfo>b__60_0
+667: newobj  Comparison`1..ctor
+672: dup
+673: stsfld  <>c.<>9__60_0
+678: callvirt  List`1.Sort
+683: ldloc.3
+684: ldnull
+685: call  Object.op_Inequality
+690: brfalse.s
+692: ldloc.3
+693: isinst  ModulePartVariants
+698: brfalse.s
+700: ldloc.3
+701: isinst  ModulePartVariants
+706: stloc.s
+708: ldarg.2
+709: ldloc.s
+711: stfld  Part.variants
+716: ldarg.1
+717: ldarg.2
+718: ldfld  Part.baseVariant
+723: stfld  AvailablePart.variant
+728: ldstr  token:70000a5b
+733: stloc.s
+735: ldc.i4.0
+736: stloc.s
+738: ldarg.2
+739: callvirt  Part.get_Resources
+744: callvirt  PartResourceList.get_Count
+749: stloc.s
+751: br
+756: ldarg.2
+757: callvirt  Part.get_Resources
+762: ldloc.s
+764: callvirt  PartResourceList.get_Item
+769: stloc.s
+771: newobj  ResourceInfo..ctor
+776: stloc.s
+778: ldloc.s
+780: ldloc.s
+782: ldfld  PartResource.resourceName
+787: stfld  ResourceInfo.resourceName
+792: ldloc.s
+794: ldloc.s
+796: ldfld  PartResource.info
+801: callvirt  PartResourceDefinition.get_displayName
+806: call  LingoonaGrammarExtensions.LocalizeRemoveGender
+811: stfld  ResourceInfo.displayName
+816: ldloc.s
+818: ldc.i4.5
+819: newarr  String
+824: dup
+825: ldc.i4.0
+826: ldstr  token:7001b56c
+831: ldc.i4.1
+832: newarr  String
+837: dup
+838: ldc.i4.0
+839: ldloc.s
+841: ldflda  PartResource.amount
+846: ldstr  token:70010feb
+851: call  Double.ToString
+856: stelem.ref
+857: call  Localizer.Format
+862: stelem.ref
+863: dup
+864: ldc.i4.1
+865: ldloc.s
+867: ldfld  PartResource.amount
+872: ldloc.s
+874: ldfld  PartResource.maxAmount
+879: bne.un.s
+881: ldstr  token:70000a5b
+886: br.s
+888: ldstr  token:70003184
+893: ldstr  token:700238da
+898: ldc.i4.1
+899: newarr  String
+904: dup
+905: ldc.i4.0
+906: ldloc.s
+908: ldflda  PartResource.maxAmount
+913: ldstr  token:70010feb
+918: call  Double.ToString
+923: stelem.ref
+924: call  Localizer.Format
+929: call  String.Concat
+934: stelem.ref
+935: dup
+936: ldc.i4.2
+937: ldstr  token:7001b594
+942: ldc.i4.1
+943: newarr  String
+948: dup
+949: ldc.i4.0
+950: ldloc.s
+952: ldfld  PartResource.amount
+957: ldloc.s
+959: ldfld  PartResource.info
+964: callvirt  PartResourceDefinition.get_density
+969: conv.r8
+970: mul
+971: stloc.s
+973: ldloca.s
+975: ldstr  token:700035be
+980: call  Double.ToString
+985: stelem.ref
+986: call  Localizer.Format
+991: stelem.ref
+992: dup
+993: ldc.i4.3
+994: ldstr  token:7001b5b4
+999: call  Localizer.Format
+1004: stelem.ref
+1005: dup
+1006: ldc.i4.4
+1007: ldloc.s
+1009: ldfld  PartResource.info
+1014: callvirt  PartResourceDefinition.get_unitCost
+1019: ldc.r4
+1024: bgt.s
+1026: ldstr  token:70000a5b
+1031: br.s
+1033: ldstr  token:700238fc
+1038: ldc.i4.1
+1039: newarr  String
+1044: dup
+1045: ldc.i4.0
+1046: ldloc.s
+1048: ldfld  PartResource.amount
+1053: ldloc.s
+1055: ldfld  PartResource.info
+1060: callvirt  PartResourceDefinition.get_unitCost
+1065: conv.r8
+1066: mul
+1067: stloc.s
+1069: ldloca.s
+1071: ldstr  token:700035be
+1076: call  Double.ToString
+1081: stelem.ref
+1082: call  Localizer.Format
+1087: stelem.ref
+1088: call  String.Concat
+1093: stfld  ResourceInfo.info
+1098: ldloc.s
+1100: ldfld  PartResource.maxAmount
+1105: ldc.r8
+1114: ble.un.s
+1116: ldloc.s
+1118: ldstr  token:7002391c
+1123: ldloc.s
+1125: ldfld  ResourceInfo.displayName
+1130: ldstr  token:70023924
+1135: ldloc.s
+1137: ldfld  PartResource.maxAmount
+1142: ldstr  token:70010feb
+1147: call  KSPUtil.LocalizeNumber
+1152: call  String.Concat
+1157: stfld  ResourceInfo.primaryInfo
+1162: ldloc.s
+1164: ldfld  ResourceInfo.info
+1169: call  String.IsNullOrEmpty
+1174: brtrue.s
+1176: ldarg.1
+1177: ldfld  AvailablePart.resourceInfos
+1182: ldloc.s
+1184: callvirt  List`1.Add
+1189: ldloc.s
+1191: ldsfld  String.Empty
+1196: call  String.op_Inequality
+1201: brfalse.s
+1203: ldloc.s
+1205: ldstr  token:7000322a
+1210: call  String.Concat
+1215: stloc.s
+1217: ldloc.s
+1219: ldloc.s
+1221: ldfld  ResourceInfo.info
+1226: call  String.Concat
+1231: stloc.s
+1233: ldloc.s
+1235: ldc.i4.1
+1236: add
+1237: stloc.s
+1239: ldloc.s
+1241: ldloc.s
+1243: blt
+1248: ldarg.2
+1249: callvirt  Part.get_Resources
+1254: callvirt  PartResourceList.get_Count
+1259: ldc.i4.0
+1260: ble.s
+1262: ldloc.s
+1264: ldstr  token:70023932
+1269: ldarg.2
+1270: ldfld  Part.mass
+1275: box  Single
+1280: call  String.Concat
+1285: stloc.s
+1287: ldarg.1
+1288: ldloc.s
+1290: stfld  AvailablePart.resourceInfo
+1295: ldarg.1
+1296: ldfld  AvailablePart.resourceInfos
+1301: ldsfld  <>c.<>9__60_1
+1306: dup
+1307: brtrue.s
+1309: pop
+1310: ldsfld  <>c.<>9
+1315: ldftn  <>c.<CompilePartInfo>b__60_1
+1321: newobj  Comparison`1..ctor
+1326: dup
+1327: stsfld  <>c.<>9__60_1
+1332: callvirt  List`1.Sort
+1337: ldarg.2
+1338: ldfld  Part.applyKerbalMassModification
+1343: brfalse.s
+1345: ldarg.2
+1346: ldfld  Part.CrewCapacity
+1351: ldc.i4.0
+1352: ble.s
+1354: ldloc.0
+1355: brfalse.s
+1357: ldarg.2
+1358: call  PhysicsGlobals.get_PerCommandSeatReduction
+1363: ldarg.2
+1364: ldfld  Part.CrewCapacity
+1369: conv.r4
+1370: mul
+1371: stfld  Part.partSeatMassReduction
+1376: br.s
+1378: ldarg.2
+1379: call  PhysicsGlobals.get_PerSeatReduction
+1384: ldarg.2
+1385: ldfld  Part.CrewCapacity
+1390: conv.r4
+1391: mul
+1392: stfld  Part.partSeatMassReduction
+1397: ldarg.2
+1398: dup
+1399: ldfld  Part.mass
+1404: ldarg.2
+1405: ldfld  Part.partSeatMassReduction
+1410: sub
+1411: stfld  Part.mass
+1416: ret

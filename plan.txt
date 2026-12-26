@@ -1,0 +1,228 @@
+========================================================================
+KERBAL GUIDANCE SYSTEMS (KGS) - Master Plan
+========================================================================
+Target game : Kerbal Space Program 1 (1.12.x)
+Mod type    : C# plugin (.NET Framework 4.8) + external tools
+Distribution: CKAN-ready layout from day one
+
+This file tracks ONLY work still ahead. Implemented features are
+documented in features.txt - when something here lands, delete it
+from this file and update features.txt.
+
+========================================================================
+0. VISION (the north star - stays until done)
+========================================================================
+A guidance ecosystem for KSP1:
+
+1) SENSOR PARTS that produce real guidance data:
+   - Radar altimeter        -> terrain-relative altitude  [DONE]
+   - IMU / accelerometer    -> acceleration, rotation rates
+   - Surface-speed radar    -> horizontal velocity over ground
+   - "Atomic clock"         -> enables GPS-like positioning when enough
+                               clock-equipped satellites are reachable
+                               in the same SOI (not real clocks; the
+                               satellite count is what grants the fix)
+
+2) TELEMETRY BUS inside the mod aggregating sensor data per vessel. [DONE]
+
+3) EXTERNAL TELEMETRY DASHBOARD - web UI hosted by the mod itself. [basic
+   version DONE] Still ahead: user-configurable layout - rearrangeable
+   widgets, add/remove, charts plotting any field over time, multiple
+   named tabs pinnable via URL so several browser windows can each show
+   a different dashboard.
+
+4) GUIDANCE COMPUTER PARTS that read telemetry and programmatically
+   control the vessel (throttle, steering, SAS, staging, action groups).
+   Programmed in two languages:
+   - KGA: a small assembly-like language
+   - KGC: a higher-level C-like language (compiles to the same bytecode)
+   Programs are written in any external editor, compiled offline into
+   .kgs files in the KSP data folder, loaded onto computers in-game.
+   Computers read the on-board bus directly - no CommNet requirement.
+
+5) More parts later - adding a sensor or computer should be a matter
+   of adding a .cfg + a PartModule class.
+
+========================================================================
+1. PRIOR ART TO STUDY
+========================================================================
+- kOS        : programmable computer parts, VM in a PartModule, part UI
+- Telemachus : HTTP telemetry server inside KSP + browser dashboard
+- kRPC       : external process controlling vessels via a protocol
+- MechJeb    : vessel control internals (ctrlState, attitude control)
+- RemoteTech : per-vessel connectivity checks (useful for GPS logic)
+
+========================================================================
+2. HIGH-LEVEL ARCHITECTURE
+========================================================================
+
+  [Sensor PartModules]  --push-->  [Telemetry Bus (per-vessel)]
+                                        |
+                       +----------------+----------------+
+                       |                                 |
+              [Guidance Computer VM]          [Web Server]   [DONE]
+              (runs .kgs bytecode)            (embedded HTTP)
+                       |                                 |
+              [vessel.ctrlState /                        v
+               FlightInputCallback]               ANY BROWSER
+
+PROJECTS (monorepo, one .sln):
+  A) KGS.Plugin   - net48: PartModules, bus, web server, VM
+  B) KGS.Common   - shared DTOs + future .kgs format defs
+  C) WebUI/       - dashboard source (plain HTML/JS, no build step)
+  D) kgscc        - command-line compiler (KGA + KGC -> .kgs, stub
+                    until M3); KGS.Compiler shared library is the
+                    real implementation, CLI wraps it
+
+========================================================================
+3. PARTS CATALOG (future)
+========================================================================
+Sensors:
+  kgs-imu               3-axis accel + angular rates
+  kgs-surface-radar     horizontal surface velocity vector
+  kgs-atomic-clock      GPS enable part for satellites
+Computers (tiered = program size + speed):
+  kgs-computer-8        small instruction/memory budget
+  kgs-computer-32       larger budget (unlocks bigger programs)
+Future: uplink/antenna part for streaming telemetry off the active
+vessel; targeting seekers; data recorders.
+(Implemented parts are listed in features.txt.)
+
+GPS FIX RULE (draft):
+  A vessel gets a GPS position fix when >= 3 vessels equipped with a
+  powered atomic clock are reachable from it in the same SOI:
+  - not occluded by the celestial body (line-of-sight raycast, or
+    elevation-above-horizon test)
+  - within range (range from clock part config; or piggyback on
+    CommNet connectivity if RemoteTech-style realism is wanted)
+  - fix accuracy scales with satellite count / geometry (GDOP-lite)
+
+========================================================================
+4. TELEMETRY API - future additions
+========================================================================
+Current endpoints are documented in features.txt. Planned:
+  POST /api/programs      -> upload/compile .kgs for computers (M3)
+  GET/POST /api/dashboard -> optional server-side layout save so the
+                             config follows the player across browsers
+                             (v1 keeps layout in browser localStorage)
+  WebSocket or SSE        -> optional streaming upgrade, only if
+                             polling proves too clunky for charts
+SECURITY: LAN mode exposes read-only telemetry only; computer/command
+endpoints (M3+) stay localhost-only or require an auth token.
+
+========================================================================
+5. .kgs PROGRAM FORMAT (draft, for M3+)
+========================================================================
+Binary file:
+  magic "KGS1" | format version | flags
+  metadata: source language, compiler version, program name
+  string/constant table
+  bytecode chunk (KGA is a text rendering of this bytecode;
+                  KGC compiles down to it as well)
+  checksum
+Storage: GameData/KerbalGuidanceSystems/PluginData/Programs/*.kgs
+(PluginData = user data that survives mod reinstall/updates.)
+
+VM (in guidance computer part):
+  - instruction budget per physics tick (by computer tier)
+  - small memory model, no heap at first; registers + stack
+  - telemetry bus values exposed as named inputs
+  - outputs: throttle, pitch/yaw/roll, SAS mode, stage, action groups
+
+========================================================================
+6. MILESTONES
+========================================================================
+M1 - v0.1.0  Radar altimeter + external telemetry window  [DONE -
+             see features.txt]
+M1.5         Guidance computer part debut: DATA LOGGING  [DONE]
+             (spec below - the computer's first job; compute comes M3)
+M2           Sensor suite + GPS
+             IMU, surface radar, atomic clock, GPS fix logic + accuracy
+             (stock-instrument adapter part already landed early)
+M3           Guidance computer + KGA assembly
+             .kgs format, VM, kgscc CLI, program load UI on part
+M4           KGC high-level language
+             C-like front-end in kgscc targeting same bytecode
+M5           Polish: proper part models/textures, balance (cost, mass,
+             EC drain, tech tree), docs, CKAN publish, richer external
+             app (charts, program upload, multiple vessels)
+
+M1.5 DATA LOGGING - DONE (implemented 2026-12):
+  everything in the agreed spec is implemented and documented in
+  features.txt sections 9+10: 15 computer cfgs (3 tiers x 5 diameters),
+  offline/online logging, memory accounting, recovery release,
+  playback transmission via science bandwidth, per-instrument sample
+  rates with bandwidth scaling, toolbar master switch, rename popup.
+  Decisions taken at implementation time: online logging requires a
+  recording computer (one consistent switch); playback cost = honest
+  csv bit count (fast by design, tunable BytesPerMit); cache keyed by
+  computer part persistentId (survives dock/undock better than
+  vesselId); tech nodes survivability/flightControl/advFlightControl.
+  USER VERIFIED WORKING (post-fix round): static-delegate event crash
+  fixed, logs live in saves/<save>/logs/, cache in saves/<save>/
+  kgs-onboard/.
+
+ASSET PIPELINE (M5):
+  - Devin writes Blender Python scripts that GENERATE the part
+    meshes + procedural textures (panel lines, labels, baked AO/
+    normal maps) - "programmer art", fitting for simple sensor/
+    computer housings
+  - User runs scripts in Blender -> FBX -> Unity 2019.4.18f1 project
+    with PartTools (Squad's exporter) -> .mu files
+  - .mu + textures (.dds/.png) into Parts/ folders; .cfg switches
+    from stock MODEL node to custom .mu
+  - Local prerequisites: Blender, Unity 2019.4.18f1 (free personal),
+    PartTools
+
+========================================================================
+7. v0.1.0 REMAINING WORK
+========================================================================
+
+----------------------------------------------------------------------
+PHASE 2 - Configurable dashboard + availability semantics
+----------------------------------------------------------------------
+  DONE - implemented and documented in features.txt section 7
+  (widget grid: readout/chart/status types, field picker, named
+  tabs with hash routing, localStorage persistence, honest no-data
+  states). Deviations: no per-field hide/show in the picker and no
+  ?fields= filter - judged unnecessary. User verification of the
+  in-game experience pending at time of writing.
+
+----------------------------------------------------------------------
+DASHBOARD FIX - vessel-independent widgets - DONE (implemented
+  2026-12, features.txt section 11): logical instrument keys,
+  /api/catalog, always-populated picker, per-vessel resolution.
+  Mock-verified by agent; implicitly confirmed in the M1.5 test round.
+----------------------------------------------------------------------
+PHASE 3 - Packaging
+----------------------------------------------------------------------
+  DONE - LICENSE (MIT), README.md, tools/pack-release.bat (builds,
+  stages, excludes user state, zips release/KerbalGuidanceSystems-
+  0.1.0.zip), netkan stub awaiting a github url. Clean-install
+  verification done STATICALLY: zip extracted to temp, structure/
+  file-inventory/path-leakage/WebUI-references all verified clean.
+  A true fresh-KSP end-to-end test needs a second KSP install -
+  pending if ever wanted.
+
+========================================================================
+8. DECISIONS BINDING FUTURE WORK
+========================================================================
+  License     : MIT. All code written fresh in this repo; other mods
+                referenced for behavior only, never copied.
+  Compiler    : lives in the main repo as KGS.Compiler shared library
+                + kgscc CLI. Primary USER front-end is a VS Code
+                extension (syntax highlighting + compile) in the
+                SEPARATE project: KerbalGuidanceSystems/KGS_VSCX_0.1.0
+                (has its own plan.txt). Dashboard compile button
+                possible later via the same library.
+  Dependencies: none beyond stock KSP. Runtime part-module injection
+                instead of ModuleManager (see features.txt).
+  LAN security: read-only telemetry only on LAN; command endpoints
+                localhost-only or token-authed (M3+).
+  CommNet rule: dashboard telemetry requires a real connection; crew
+                does not substitute. Guidance computers exempt - they
+                read the on-board bus.
+
+========================================================================
+END OF PLAN
+========================================================================
