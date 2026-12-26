@@ -198,11 +198,15 @@ PHASE 3 - Packaging
 ----------------------------------------------------------------------
   DONE - LICENSE (MIT), README.md, tools/pack-release.bat (builds,
   stages, excludes user state, zips release/KerbalGuidanceSystems-
-  0.1.0.zip), netkan stub awaiting a github url. Clean-install
-  verification done STATICALLY: zip extracted to temp, structure/
-  file-inventory/path-leakage/WebUI-references all verified clean.
-  A true fresh-KSP end-to-end test needs a second KSP install -
-  pending if ever wanted.
+  0.1.0.zip), netkan filled in. Clean-install verification done
+  STATICALLY: zip extracted to temp, structure/file-inventory/
+  path-leakage/WebUI-references all verified clean.
+  PUBLISHED 2026-12-26: repo github.com/JstOnGit/KerbalGuidanceSystems
+  (commits as Zaromak <JstOnGit@users.noreply.github.com>), GitHub
+  release v0.1.0 with zip asset, SpaceDock mod 5042 (CKAN indexing
+  requested via SpaceDock badge flow - downloads pull from SpaceDock).
+  Remaining optional: KSP forum release thread, screenshots embedded
+  in the SpaceDock description via imgur.
 
 ========================================================================
 8. DECISIONS BINDING FUTURE WORK
