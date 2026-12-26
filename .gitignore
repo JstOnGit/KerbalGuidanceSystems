@@ -6,3 +6,5 @@ GameData/KerbalGuidanceSystems/Plugins/*.dll
 GameData/KerbalGuidanceSystems/WebUI/
 release/
 GameData/KerbalGuidanceSystems/PluginData/
+plan.txt
+features.txt
